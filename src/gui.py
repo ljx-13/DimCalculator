@@ -9,7 +9,7 @@ import logging
 
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QMainWindow, QLineEdit, QLabel, QHBoxLayout, QGridLayout, QPushButton, \
-    QTabWidget, QTextEdit, QMessageBox, QApplication, QDialog, QAction, QScrollArea
+    QTabWidget, QTextEdit, QMessageBox, QApplication, QDialog, QAction, QScrollArea, QScroller
 # from PyQt5.QtWidgets import *
 from PyQt5.QtCore import Qt, QTimer, QSize
 
@@ -279,6 +279,9 @@ class DimCalculatorGUI(QMainWindow):
         scroll.setWidget(unit_widget)
         scroll.setWidgetResizable(True)
         scroll.setMinimumWidth(250)
+        QScroller.grabGesture(scroll.viewport(), QScroller.TouchGesture)
+        scroll.setStyleSheet("QScrollArea { background-color: #f3f3f3;}")
+        scroll.viewport().setAutoFillBackground(False)
         self.right_tabs.addTab(scroll, "单位")
 
         # 常数面板
@@ -289,6 +292,9 @@ class DimCalculatorGUI(QMainWindow):
         scroll.setWidget(const_widget)
         scroll.setWidgetResizable(True)
         scroll.setMinimumWidth(250)
+        QScroller.grabGesture(scroll.viewport(), QScroller.TouchGesture)
+        scroll.setStyleSheet("QScrollArea { background-color: #f3f3f3;}")
+        scroll.viewport().setAutoFillBackground(False)
         self.right_tabs.addTab(scroll, "常数")
 
         # 函数面板
@@ -299,6 +305,9 @@ class DimCalculatorGUI(QMainWindow):
         scroll.setWidget(func_widget)
         scroll.setWidgetResizable(True)
         scroll.setMinimumWidth(250)
+        QScroller.grabGesture(scroll.viewport(), QScroller.TouchGesture)
+        scroll.setStyleSheet("QScrollArea { background-color: #f3f3f3;}")
+        scroll.viewport().setAutoFillBackground(False)
         self.right_tabs.addTab(scroll, "函数")
 
         self.update_rbutton_layout()
