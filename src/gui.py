@@ -93,11 +93,13 @@ class DimCalculatorGUI(QMainWindow):
         self.expr_edit.returnPressed.connect(self.calculate)  # 回车直接计算
         main_layout.addWidget(self.expr_edit)
 
-        # 结果显示  todo: copy
-        self.result_label = QLabel("结果")
-        self.result_label.setObjectName("resultLabel")
-        self.result_label.setAlignment(Qt.AlignRight)
-        main_layout.addWidget(self.result_label)
+        # 结果展示（只读，可复制）
+        self.result_edit = QLineEdit("结果")
+        self.result_edit.setObjectName("resultEdit")
+        self.result_edit.setReadOnly(True)
+        self.result_edit.setFrame(False)
+        self.result_edit.setAlignment(Qt.AlignRight)
+        main_layout.addWidget(self.result_edit)
 
         # 主内容区域（左右分栏）
         content_layout = QHBoxLayout()
@@ -245,10 +247,10 @@ class DimCalculatorGUI(QMainWindow):
                 if self.is_convert_mode:
                     converted_result, error = self.core.convert_unit(symbol)
                     if error:
-                        self.result_label.setText("转换错误")
+                        self.result_edit.setText("转换错误")
                         self.info_text.setText(error)
                     else:
-                        self.result_label.setText(converted_result)
+                        self.result_edit.setText(converted_result)
                         # 退出转换模式，恢复按钮状态
                         self.is_convert_mode = False
                         # 找到“单位转换”按钮并弹起
@@ -396,7 +398,7 @@ class DimCalculatorGUI(QMainWindow):
                 self.is_convert_mode = not self.is_convert_mode
                 btn.setChecked(self.is_convert_mode)  # 保持按下/弹起状态
                 if self.is_convert_mode:
-                    current_result = self.result_label.text()
+                    current_result = self.result_edit.text()
                     if current_result in ("结果", "错误"):
                         QMessageBox.warning(self, "提示", "请先完成计算再进行单位转换")
                         self.is_convert_mode = False
@@ -405,7 +407,7 @@ class DimCalculatorGUI(QMainWindow):
                 self.calculate()
             case 'C':
                 self.expr_edit.clear()
-                self.result_label.setText("结果")
+                self.result_edit.setText("结果")
                 self.info_text.clear()
             case 'CE':
                 self.expr_edit.clear()
@@ -423,17 +425,17 @@ class DimCalculatorGUI(QMainWindow):
         expr = self.expr_edit.text()
         if not expr.strip():
             return
-        # self.result_label.setText("计算中...")
+        # self.result_edit.setText("计算中...")
         QApplication.processEvents()
         result_str, error_msg = self.core.evaluate(expr)
         if error_msg:
-            self.result_label.setText("错误")
+            self.result_edit.setText("错误")
             if self.if_log2info:
                 self.info_text.setText(self.core.log_text + "\n" + error_msg)
             else:
                 self.info_text.setText(error_msg)
         else:
-            self.result_label.setText(result_str)
+            self.result_edit.setText(result_str)
             if self.if_log2info:
                 self.info_text.setText(self.core.log_text)
             else:

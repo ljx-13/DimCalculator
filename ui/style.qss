@@ -6,7 +6,7 @@ QWidget {
     font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
 }
 
-QLineEdit#exprEdit, QLabel#resultLabel, QPushButton#numBtn, QPushButton#opBtn {
+QLineEdit#exprEdit, QLineEdit#resultEdit, QPushButton#numBtn, QPushButton#opBtn {
     font-family: "Segoe UI Symbol", "Consolas", "Microsoft YaHei", sans-serif;
 }
 
@@ -28,11 +28,13 @@ QLineEdit#exprEdit {
     background-color: white;
 }
 
-QLabel#resultLabel {
+QLineEdit#resultEdit {
     font-size: 40px;
     font-weight: bold;
     color: #000000;
     padding: 10px;
+    border: none;
+    background: transparent;
 }
 
 /* 运算符按钮 */
