@@ -47,24 +47,19 @@ if not os.path.exists(plugin_path):
 # 下面正常导入PyQt5
 from PyQt5.QtWidgets import QApplication, QMessageBox, QSplashScreen
 from PyQt5.QtCore import Qt, QTimer
-# from PyQt5.QtGui import QIcon
-# import ctypes
 
-class MyApplication(QApplication):
-    def notify(self, receiver, event):
-        """重写 notify 方法，捕获所有事件中的异常"""  # fixme: 无效
-        try:
-            return super().notify(receiver, event)
-        except Exception as e:
-            error_msg = ''.join(traceback.format_exception(type(e), e, e.__traceback__))
-            logging.critical(error_msg)
-            QMessageBox.critical(None, "程序错误", "错误日志已保存至 log/DimCalculator.log")
-            return False
+def my_excepthook(exc_type, exc_value, exc_tb):
+    # 把完整的堆栈写进日志
+    error_msg = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    logging.critical(error_msg)
+    QMessageBox.critical(None, "程序崩溃", "发生底层错误，已记录日志")
+
+sys.excepthook = my_excepthook
 
 if __name__ == '__main__':
     try:
         # raise SyntaxError
-        app = MyApplication(sys.argv)
+        app = QApplication(sys.argv)
         app.setAttribute(Qt.AA_EnableHighDpiScaling, True)  # 启用高 DPI 缩放
         app.setAttribute(Qt.AA_UseHighDpiPixmaps, True)  # 使用高 DPI 图标
         # 创建启动画面
