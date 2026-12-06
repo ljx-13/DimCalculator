@@ -46,9 +46,6 @@ QPushButton#opBtn {
     min-height: 60px;
     color: #0078d7;
 }
-QPushButton#opBtn:hover {
-    background-color: #e6e6e6;
-}
 QPushButton#opBtn:pressed {
     background-color: #cccccc;
 }
@@ -65,9 +62,6 @@ QPushButton#unitBtn {
     min-width: 50px;
     min-height: 50px;
 }
-QPushButton#unitBtn:hover {
-    background-color: #e6e6e6;
-}
 QPushButton#unitBtn:pressed {
     background-color: #cccccc;
 }
@@ -81,9 +75,6 @@ QPushButton#numBtn {
     border: 1px solid #dddddd;
     min-width: 60px;
     min-height: 60px;
-}
-QPushButton#numBtn:hover {
-    background-color: #e6e6e6;
 }
 QPushButton#numBtn:pressed {
     background-color: #cccccc;
