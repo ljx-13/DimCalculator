@@ -160,6 +160,7 @@ class DimCalculatorCore:
                 # 检查数字后面是否紧跟单位/常数（字母或下划线开头）
                 if i < n and (exp[i].isalpha() or exp[i] in "_"):
                     ident_start = i
+                    stash = i
                     # 收集单位部分，支持括号嵌套（如 J/(kg·K)）
                     paren_depth = 0
                     while i < n:
@@ -167,7 +168,7 @@ class DimCalculatorCore:
                         if c == '(':
                             paren_depth += 1
                             if i > 0 and exp[i-1].isalpha():  # 遇到函数：func(
-                                i = ident_start  # 不收集
+                                i = stash  # 不收集
                                 break
                             i += 1
                         elif c == ')':
@@ -181,6 +182,7 @@ class DimCalculatorCore:
                             i += 1
                         elif c in '/·':
                             # 遇到/·且后面是数字时停止（如 /3A 中的 /3）。此时当前单位结束，后面的数字单位由下一轮处理
+                            stash = i
                             if i + 1 < n and is_digit_or_dot(exp[i+1]):
                                 break
                             i += 1
