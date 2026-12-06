@@ -220,6 +220,11 @@ class DimCalculatorGUI(QMainWindow):
         history.triggered.connect(self.show_history)
         memory_menu.addAction(history)
 
+        calc_menu = menubar.addMenu("计算")
+        to_base_unit = QAction("转换为基本单位", self)
+        to_base_unit.triggered.connect(self.to_base_unit)
+        calc_menu.addAction(to_base_unit)
+
         help_menu = menubar.addMenu("帮助")
         welcome = QAction("欢迎", self)
         welcome.triggered.connect(self.show_welcome)
@@ -428,6 +433,22 @@ class DimCalculatorGUI(QMainWindow):
         # self.result_edit.setText("计算中...")
         QApplication.processEvents()
         result_str, error_msg = self.core.evaluate(expr)
+        if error_msg:
+            self.result_edit.setText("错误")
+            if self.if_log2info:
+                self.info_text.setText(self.core.log_text + "\n" + error_msg)
+            else:
+                self.info_text.setText(error_msg)
+        else:
+            self.result_edit.setText(result_str)
+            if self.if_log2info:
+                self.info_text.setText(self.core.log_text)
+            else:
+                self.info_text.clear()
+
+    @catch_exceptions("转换为基本单位时崩溃")
+    def to_base_unit(self, checked=False):
+        result_str, error_msg = self.core.to_base_unit()
         if error_msg:
             self.result_edit.setText("错误")
             if self.if_log2info:

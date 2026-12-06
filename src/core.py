@@ -580,7 +580,7 @@ class DimCalculatorCore:
         return str(value)
 
     def _to_preferred(self, result: "pint.Quantity") -> pint.Quantity | int | float:
-        """将Quantity的单位转换到通用单位"""  # todo: 转至标准单位，转至基本单位
+        """将Quantity的单位转换到通用单位"""
         if isinstance(result, pint.Quantity):
             # 如果是无量纲，直接返回数值
             self._log(f"original dimensionality: ", result.dimensionality)
@@ -784,5 +784,19 @@ class DimCalculatorCore:
             return None, f"❌ 单位不匹配：无法将 {self.last_ans} 转换为 {target_unit}"
         except pint.UndefinedUnitError:
             return None, f"❌ 未定义的单位：'{target_unit}'"
+        except Exception as e:
+            return None, f"转换失败: {e}"
+
+    def to_base_unit(self):
+        """
+        将上一次计算结果转换为基本单位
+        :return: (转换结果字符串, 错误信息)
+        """
+        try:
+            q = self.ureg.parse_expression(self.last_ans)
+            converted = q.to_base_units()
+            result_str = f"{self._round_magnitude(converted.magnitude)}{converted.units:~}".replace(" ", "")
+            result_str = self._format_scientific(result_str).replace("deg", "°").replace("°C", "℃").replace("°F", "℉")
+            return result_str, None
         except Exception as e:
             return None, f"转换失败: {e}"
