@@ -2,6 +2,7 @@ MAX_COLS = 8
 
 import json
 import os
+import re
 import sys
 import traceback
 from functools import wraps
@@ -15,15 +16,25 @@ from PyQt5.QtCore import Qt, QTimer, QSize, QEvent
 
 from .core import DimCalculatorCore
 
-func_data = [  # （名字，描述，符号，是否常用）
-    ("sin", "直角三角形某角对边与斜边的比值", "sin", True), ("cos", "直角三角形某角邻边与斜边的比值", "cos", True), ("tan", "直角三角形某角对边与邻边的比值", "tan", True),
-    ("cot", "余切，正切的倒数，邻边与对边之比", "cot", False), ("sec", "正割，余弦的倒数，斜边与邻边之比", "sec", False), ("csc", "余割，正弦的倒数，斜边与对边之比", "csc", False),
-    ("asin", "反正弦，已知正弦值求对应的角", "asin", False), ("acos", "反余弦，已知余弦值求对应的角", "acos", False), ("atan", "反正切，已知正切值求对应的角", "atan", False),
-    ("log", "对数，底数的多少次方等于真数，用法 log(真数, 底数)", "log", True), ("lg", "常用对数，以 10 为底的对数", "lg", True), ("ln", "自然对数，以 e 为底的对数", "ln", True),
-    ("abs", "绝对值，数到零的距离", "|x|", True), ("mod", "取余，两数相除后的余数", "取余", True), ("exp", "指数函数，e 的 x 次方", "e^x", True),
-    ("sinh", "双曲正弦，(e^x−e⁻ˣ)/2", "sinh", False), ("cosh", "双曲余弦，(e^x+e⁻ˣ)/2", "cosh", False), ("tanh", "双曲正切，双曲正弦与双曲余弦之比", "tanh", False),
+func_data = [  # （名字，显示名称，符号，是否常用，描述）
+    ("sin", "正弦", "sin", True, "直角三角形某角对边与斜边的比值"), ("cos", "余弦", "cos", True, "直角三角形某角邻边与斜边的比值"), ("tan", "正切", "tan", True, "直角三角形某角对边与邻边的比值"),
+    ("cot", "余切", "cot", False, "正切的倒数，邻边与对边之比"), ("sec", "正割", "sec", False, "余弦的倒数，斜边与邻边之比"), ("csc", "余割", "csc", False, "正弦的倒数，斜边与对边之比"),
+    ("asin", "反正弦", "asin", False, "已知正弦值求对应的角"), ("acos", "反余弦", "acos", False, "已知余弦值求对应的角"), ("atan", "反正切", "atan", False, "已知正切值求对应的角"),
+    ("log", "对数", "log", True, "底数的多少次方等于真数，用法 log(真数, 底数)"), ("lg", "常用对数", "lg", True, "以 10 为底的对数"), ("ln", "自然对数", "ln", True, "以 e 为底的对数"),
+    ("abs", "绝对值", "|x|", True, "数到零的距离"), ("mod", "取余", "取余", True, "两数相除后的余数"), ("exp", "指数函数", "e^x", True, "e 的 x 次方"),
+    ("sinh", "双曲正弦", "sinh", False, "(e^x−e⁻ˣ)/2"), ("cosh", "双曲余弦", "cosh", False, "(e^x+e⁻ˣ)/2"), ("tanh", "双曲正切", "tanh", False, "双曲正弦与双曲余弦之比"),
 ]
 get_std_icon = QApplication.style().standardIcon
+
+_SUPERSCRIPT = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
+
+
+def format_definition(text):
+    """定义/数值表达式转为可读形式：科学计数法、幂、乘号"""
+    text = re.sub(r"(\d(?:\.\d+)?)[eE]([-+]?\d+)",
+                  lambda m: f"{m.group(1)}×10{str(int(m.group(2))).translate(_SUPERSCRIPT)}", text)
+    text = re.sub(r"\*\*(-?\d+)", lambda m: str(int(m.group(1))).translate(_SUPERSCRIPT), text)
+    return text.replace("*", "×")
 
 
 def catch_exceptions(msg=""):
@@ -258,41 +269,6 @@ class DimCalculatorGUI(QMainWindow):
 
         dialog.exec_()
 
-    def _create_buttons_from_items(self, items, filter_func, click_handler, cols=3, describe_index=None):
-        """
-        从数据列表生成按钮面板
-        :param items: 数据列表（名字，描述，符号）
-        :param filter_func: 过滤函数，返回 True 表示显示
-        :param click_handler: 点击处理函数，接收 (symbol, name)
-        :param cols: 列数
-        :param describe_index: 简介字段的索引，缺省时使用描述字段
-        :return: (widget, layout, buttons)
-        """
-        widget = QWidget()
-        layout = QGridLayout(widget)
-        buttons = []
-        row, col = 0, 0
-
-        for item in items:
-            if not filter_func(item):
-                continue
-            symbol = item[2]
-            description = item[1]
-            name = item[0]
-            whats_this = item[describe_index] if describe_index is not None and describe_index < len(item) else description
-            btn = QPushButton(symbol)
-            btn.setObjectName("unitBtn")
-            btn.setToolTip(description)
-            btn.setWhatsThis(whats_this)
-            btn.clicked.connect(lambda checked=False, b=btn, s=symbol, n=name: self._dispatch_click(b, click_handler, s, n))
-            buttons.append(btn)
-            layout.addWidget(btn, row, col)
-            col += 1
-            if col >= cols:
-                col = 0
-                row += 1
-        return widget, layout, buttons
-
     def _dispatch_click(self, button, handler, symbol, name):
         """按钮点击分发：说明模式下弹出说明，否则执行原操作"""
         if self.help_mode:
@@ -375,10 +351,25 @@ class DimCalculatorGUI(QMainWindow):
             self.expr_edit.insert(name + "(")
 
         # 单位面板
-        unit_widget, self.unit_layout, self.unit_buttons = self._create_buttons_from_items(
-            self.core.units, lambda item: True if self.show_unusual else item[3], handle_unit_click, self.panel_cols,
-            describe_index=6
-        )
+        unit_widget = QWidget()
+        self.unit_layout = QGridLayout(unit_widget)
+        self.unit_buttons = []
+        row = col = 0
+        for (name, display_name, symbol, definition, common, is_register, describe) in self.core.units:
+            if not (self.show_unusual or common):
+                continue
+            btn = QPushButton(symbol)
+            btn.setObjectName("unitBtn")
+            btn.setToolTip(display_name)
+            btn.setWhatsThis(f"{display_name} {name}\n\n{describe}\n\n1{symbol} = {format_definition(definition)}")
+            btn.clicked.connect(
+                lambda checked=False, b=btn, s=symbol, n=name: self._dispatch_click(b, handle_unit_click, s, n))
+            self.unit_buttons.append(btn)
+            self.unit_layout.addWidget(btn, row, col)
+            col += 1
+            if col >= self.panel_cols:
+                col = 0
+                row += 1
         scroll = QScrollArea()
         scroll.setWidget(unit_widget)
         scroll.setWidgetResizable(True)
@@ -389,10 +380,25 @@ class DimCalculatorGUI(QMainWindow):
         self.right_tabs.addTab(scroll, "单位")
 
         # 常数面板
-        const_widget, self.const_layout, self.const_buttons = self._create_buttons_from_items(
-            self.core.consts, lambda item: True if self.show_unusual else item[4], handle_const_click, self.panel_cols,
-            describe_index=5
-        )
+        const_widget = QWidget()
+        self.const_layout = QGridLayout(const_widget)
+        self.const_buttons = []
+        row = col = 0
+        for (name, display_name, symbol, value, common, describe) in self.core.consts:
+            if not (self.show_unusual or common):
+                continue
+            btn = QPushButton(symbol)
+            btn.setObjectName("unitBtn")
+            btn.setToolTip(display_name)
+            btn.setWhatsThis(f"{display_name} {name}\n\n{describe}\n\n定义：{format_definition(value)}")
+            btn.clicked.connect(
+                lambda checked=False, b=btn, s=symbol, n=name: self._dispatch_click(b, handle_const_click, s, n))
+            self.const_buttons.append(btn)
+            self.const_layout.addWidget(btn, row, col)
+            col += 1
+            if col >= self.panel_cols:
+                col = 0
+                row += 1
         scroll = QScrollArea()
         scroll.setWidget(const_widget)
         scroll.setWidgetResizable(True)
@@ -403,9 +409,25 @@ class DimCalculatorGUI(QMainWindow):
         self.right_tabs.addTab(scroll, "常数")
 
         # 函数面板
-        func_widget, self.func_layout, self.func_buttons = self._create_buttons_from_items(
-            func_data, lambda item: True if self.show_unusual else item[3], handle_func_click, self.panel_cols
-        )
+        func_widget = QWidget()
+        self.func_layout = QGridLayout(func_widget)
+        self.func_buttons = []
+        row = col = 0
+        for (name, display_name, symbol, common, describe) in func_data:
+            if not (self.show_unusual or common):
+                continue
+            btn = QPushButton(symbol)
+            btn.setObjectName("unitBtn")
+            btn.setToolTip(display_name)
+            btn.setWhatsThis(f"{display_name} {name}\n\n{describe}")
+            btn.clicked.connect(
+                lambda checked=False, b=btn, s=symbol, n=name: self._dispatch_click(b, handle_func_click, s, n))
+            self.func_buttons.append(btn)
+            self.func_layout.addWidget(btn, row, col)
+            col += 1
+            if col >= self.panel_cols:
+                col = 0
+                row += 1
         scroll = QScrollArea()
         scroll.setWidget(func_widget)
         scroll.setWidgetResizable(True)
