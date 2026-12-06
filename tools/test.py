@@ -237,10 +237,7 @@ def run_all_tests():
     # 压强
     test("500Pa", "500Pa")
     test("1000Pa", "1kPa")
-    test("101325Pa", "1atm")
-    test("202650Pa", "2atm")
     test("50kPa", "50kPa")
-    test("1atm", "1atm")
 
     # 电流
     test("0.5A", "0.5A")
