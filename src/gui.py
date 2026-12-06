@@ -9,21 +9,22 @@ import logging
 
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QMainWindow, QLineEdit, QLabel, QHBoxLayout, QGridLayout, QPushButton, \
-    QTabWidget, QTextEdit, QMessageBox, QApplication, QDialog, QAction, QScrollArea, QScroller
+    QTabWidget, QTextEdit, QMessageBox, QApplication, QDialog, QAction, QScrollArea, QScroller, QToolButton, QAbstractButton
 # from PyQt5.QtWidgets import *
-from PyQt5.QtCore import Qt, QTimer, QSize
+from PyQt5.QtCore import Qt, QTimer, QSize, QEvent
 
 from .core import DimCalculatorCore
 
 func_data = [  # （名字，描述，符号，是否常用）
-    ("sin", "正弦", "sin", True), ("cos", "余弦", "cos", True), ("tan", "正切", "tan", True),
-    ("cot", "余切 (1/tan)", "cot", False), ("sec", "正割 (1/cos)", "sec", False), ("csc", "余割 (1/sin)", "csc", False),
-    ("asin", "反正弦 (sin⁻¹)", "asin", False), ("acos", "反余弦 (cos⁻¹)", "acos", False), ("atan", "反正切 (tan⁻¹)", "atan", False),
-    ("log", "对数 log(真数, 底数)", "log", True), ("lg", "常用对数", "lg", True), ("ln", "自然对数", "ln", True),
-    ("abs", "绝对值", "|x|", True), ("mod", "取余", "取余", True), ("exp", "指数函数 (e^x)", "e^x", True),
-    ("sinh", "双曲正弦", "sinh", False), ("cosh", "双曲余弦", "cosh", False), ("tanh", "双曲正切", "tanh", False),
+    ("sin", "直角三角形某角对边与斜边的比值", "sin", True), ("cos", "直角三角形某角邻边与斜边的比值", "cos", True), ("tan", "直角三角形某角对边与邻边的比值", "tan", True),
+    ("cot", "余切，正切的倒数，邻边与对边之比", "cot", False), ("sec", "正割，余弦的倒数，斜边与邻边之比", "sec", False), ("csc", "余割，正弦的倒数，斜边与对边之比", "csc", False),
+    ("asin", "反正弦，已知正弦值求对应的角", "asin", False), ("acos", "反余弦，已知余弦值求对应的角", "acos", False), ("atan", "反正切，已知正切值求对应的角", "atan", False),
+    ("log", "对数，底数的多少次方等于真数，用法 log(真数, 底数)", "log", True), ("lg", "常用对数，以 10 为底的对数", "lg", True), ("ln", "自然对数，以 e 为底的对数", "ln", True),
+    ("abs", "绝对值，数到零的距离", "|x|", True), ("mod", "取余，两数相除后的余数", "取余", True), ("exp", "指数函数，e 的 x 次方", "e^x", True),
+    ("sinh", "双曲正弦，(e^x−e⁻ˣ)/2", "sinh", False), ("cosh", "双曲余弦，(e^x+e⁻ˣ)/2", "cosh", False), ("tanh", "双曲正切，双曲正弦与双曲余弦之比", "tanh", False),
 ]
 get_std_icon = QApplication.style().standardIcon
+
 
 def catch_exceptions(msg=""):
     """捕获函数中的异常，弹出错误窗口并记录日志"""
@@ -50,6 +51,9 @@ def get_resource_path(relative_path):
 class DimCalculatorGUI(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.help_mode = False  # “这是什么”说明模式
+        self.ans_edit_statu = "结果"
+        # self._info_backup = ""
         self.is_convert_mode = False
         self.unit_buttons = []
         self.const_buttons = []
@@ -93,6 +97,23 @@ class DimCalculatorGUI(QMainWindow):
         self.expr_edit.returnPressed.connect(self.calculate)  # 回车直接计算
         main_layout.addWidget(self.expr_edit)
 
+        # 输入框右侧的“这是什么”按钮（融入背景）
+        self.expr_edit.setTextMargins(0, 0, 34, 0)  # 给按钮留出空间
+        self.whats_this_btn = QToolButton(self.expr_edit)
+        self.whats_this_btn.setText("?")
+        self.whats_this_btn.setToolTip("这是什么：点击后再点任意按钮查看说明")
+        self.whats_this_btn.setCursor(Qt.ArrowCursor)
+        self.whats_this_btn.setFocusPolicy(Qt.NoFocus)
+        self.whats_this_btn.setStyleSheet(
+            "QToolButton { border: none; background: transparent; color: #999; font-size: 20px; font-weight: bold; }"
+            "QToolButton:hover { color: #0078d7; }"
+        )
+        self.whats_this_btn.clicked.connect(self._toggle_help_mode)
+        h = QHBoxLayout(self.expr_edit)
+        h.setContentsMargins(0, 0, 8, 0)
+        h.addStretch()
+        h.addWidget(self.whats_this_btn)
+
         # 结果展示（只读，可复制）
         self.result_edit = QLineEdit("结果")
         self.result_edit.setObjectName("resultEdit")
@@ -111,7 +132,7 @@ class DimCalculatorGUI(QMainWindow):
         left_grid.setSpacing(8)
         buttons = [
             ('单位转换', 0, 0, True, '将结果转换到目标单位'), ('(', 0, 1, True, ''), (')', 0, 2, True, ''), ('⌫', 0, 3, True, '退格'),
-            ('C', 1, 0, True, '清除'), ('∧', 1, 1, True, '幂运算'), ('√', 1, 2, True, '平方根'), ('÷', 1, 3, True, ''),
+            ('C', 1, 0, True, '清除'), ('∧', 1, 1, True, '幂运算，a∧b 表示 a 的 b 次方'), ('√', 1, 2, True, '平方根，√x 表示平方后等于 x 的数'), ('÷', 1, 3, True, ''),
             ('7', 2, 0, False, ''), ('8', 2, 1, False, ''), ('9', 2, 2, False, ''), ('×', 2, 3, True, ''),
             ('4', 3, 0, False, ''), ('5', 3, 1, False, ''), ('6', 3, 2, False, ''), ('-', 3, 3, True, ''),
             ('1', 4, 0, False, ''), ('2', 4, 1, False, ''), ('3', 4, 2, False, ''), ('+', 4, 3, True, ''),
@@ -122,6 +143,7 @@ class DimCalculatorGUI(QMainWindow):
             btn.setProperty("insert_text", text)
             btn.setObjectName("numBtn")
             btn.setToolTip(tip)
+            btn.setWhatsThis(tip)
             if text == "单位转换":
                 btn.setCheckable(True)
             if is_op:
@@ -172,14 +194,78 @@ class DimCalculatorGUI(QMainWindow):
         self.resize(800, 750)
         self.setUpdatesEnabled(True)
 
-    @staticmethod
-    def _create_buttons_from_items(items, filter_func, click_handler, cols=3):
+    def _toggle_help_mode(self):
+        """切换“这是什么”说明模式"""
+        if self.help_mode:
+            self._exit_help_mode()
+            return
+        self.help_mode = True
+        self.ans_edit_statu = self.result_edit.text()
+        self.result_edit.setText("点击任意按钮查看其说明")
+        # QApplication.setOverrideCursor(Qt.WhatsThisCursor)
+
+    def _exit_help_mode(self):
+        """退出“这是什么”说明模式"""
+        if not self.help_mode:
+            return
+        self.help_mode = False
+        self.result_edit.setText(self.ans_edit_statu)
+        # QApplication.restoreOverrideCursor()
+        # self.info_text.setText(self._info_backup)
+
+    def eventFilter(self, obj, event):
+        """说明模式下拦截按钮点击，弹出对应说明"""
+        if self.help_mode:
+            if event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+                self._exit_help_mode()
+                return True
+            if event.type() == QEvent.MouseButtonPress and obj is not self.whats_this_btn:
+                if isinstance(obj, QAbstractButton):
+                    self._exit_help_mode()
+                    self._show_help_dialog(obj, obj.whatsThis())
+                    return True
+                self._exit_help_mode()
+        return super().eventFilter(obj, event)
+
+    def _show_help_dialog(self, widget, text):
+        """用对话框展示按钮说明"""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("这是什么")
+        dialog.setWindowFlags(dialog.windowFlags() & ~Qt.WindowContextHelpButtonHint)  # type: ignore
+        dialog.setMinimumWidth(360)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(20, 18, 20, 14)
+        layout.setSpacing(14)
+
+        symbol = widget.text().strip()
+        if symbol:
+            symbol_label = QLabel(symbol)
+            symbol_label.setStyleSheet("font-size: 18px; font-weight: bold; color: #0078d7;")
+            layout.addWidget(symbol_label)
+
+        label = QLabel(text or "该按钮暂无说明")
+        label.setWordWrap(True)
+        label.setStyleSheet("color: #333; font-size: 14px;")
+        layout.addWidget(label)
+
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+        ok_btn = QPushButton("确定")
+        ok_btn.setDefault(True)
+        ok_btn.clicked.connect(dialog.accept)
+        btn_layout.addWidget(ok_btn)
+        layout.addLayout(btn_layout)
+
+        dialog.exec_()
+
+    def _create_buttons_from_items(self, items, filter_func, click_handler, cols=3, describe_index=None):
         """
         从数据列表生成按钮面板
         :param items: 数据列表（名字，描述，符号）
         :param filter_func: 过滤函数，返回 True 表示显示
         :param click_handler: 点击处理函数，接收 (symbol, name)
         :param cols: 列数
+        :param describe_index: 简介字段的索引，缺省时使用描述字段
         :return: (widget, layout, buttons)
         """
         widget = QWidget()
@@ -193,10 +279,12 @@ class DimCalculatorGUI(QMainWindow):
             symbol = item[2]
             description = item[1]
             name = item[0]
+            whats_this = item[describe_index] if describe_index is not None and describe_index < len(item) else description
             btn = QPushButton(symbol)
             btn.setObjectName("unitBtn")
             btn.setToolTip(description)
-            btn.clicked.connect(lambda checked, s=symbol, n=name: click_handler(s, n))
+            btn.setWhatsThis(whats_this)
+            btn.clicked.connect(lambda checked=False, b=btn, s=symbol, n=name: self._dispatch_click(b, click_handler, s, n))
             buttons.append(btn)
             layout.addWidget(btn, row, col)
             col += 1
@@ -204,6 +292,14 @@ class DimCalculatorGUI(QMainWindow):
                 col = 0
                 row += 1
         return widget, layout, buttons
+
+    def _dispatch_click(self, button, handler, symbol, name):
+        """按钮点击分发：说明模式下弹出说明，否则执行原操作"""
+        if self.help_mode:
+            self._exit_help_mode()
+            self._show_help_dialog(button, button.whatsThis())
+        else:
+            handler(symbol, name)
 
     @catch_exceptions("创建菜单栏时崩溃")
     def _create_menubar(self):
@@ -280,7 +376,8 @@ class DimCalculatorGUI(QMainWindow):
 
         # 单位面板
         unit_widget, self.unit_layout, self.unit_buttons = self._create_buttons_from_items(
-            self.core.units, lambda item: True if self.show_unusual else item[3], handle_unit_click, self.panel_cols
+            self.core.units, lambda item: True if self.show_unusual else item[3], handle_unit_click, self.panel_cols,
+            describe_index=6
         )
         scroll = QScrollArea()
         scroll.setWidget(unit_widget)
@@ -293,7 +390,8 @@ class DimCalculatorGUI(QMainWindow):
 
         # 常数面板
         const_widget, self.const_layout, self.const_buttons = self._create_buttons_from_items(
-            self.core.consts, lambda item: True if self.show_unusual else item[4], handle_const_click, self.panel_cols
+            self.core.consts, lambda item: True if self.show_unusual else item[4], handle_const_click, self.panel_cols,
+            describe_index=5
         )
         scroll = QScrollArea()
         scroll.setWidget(const_widget)
@@ -396,6 +494,12 @@ class DimCalculatorGUI(QMainWindow):
     @catch_exceptions("处理按钮事件时崩溃")
     def on_button_clicked(self, checked=False):
         btn = self.sender()
+        if self.help_mode:
+            if btn.isCheckable():
+                btn.setChecked(not btn.isChecked())  # 撤销 clicked 自动切换的按下状态
+            self._exit_help_mode()
+            self._show_help_dialog(btn, btn.whatsThis())
+            return
         text = btn.property("insert_text")
         match text:
             case '单位转换':

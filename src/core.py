@@ -31,13 +31,13 @@ class DimCalculatorCore:
         self.namespace = self._build_namespace()
 
     @property
-    def units(self) -> List[Tuple[str, str, str, str, bool, bool]]:
-        """List[(英文名称, 显示名称, 符号, 定义, 是否常用, 是否需要注册)]"""
+    def units(self) -> List[Tuple[str, str, str, str, bool, bool, str]]:
+        """List[(英文名称, 显示名称, 符号, 定义, 是否常用, 是否需要注册, 简介)]"""
         return self.__units
 
     @property
-    def consts(self) -> List[Tuple[str, str, str, str, bool]]:
-        """List[(英文名称, 显示名称, 符号, 值, 是否常用)]"""
+    def consts(self) -> List[Tuple[str, str, str, str, bool, str]]:
+        """List[(英文名称, 显示名称, 符号, 值, 是否常用, 简介)]"""
         return self.__consts
 
     def _log(self, *args, level=logging.DEBUG):
@@ -70,10 +70,10 @@ class DimCalculatorCore:
         #     exper
         # )
         # 替换单位符号和常量
-        for (name, dn, sym, defin, c, reg) in self.units:
+        for (name, dn, sym, defin, c, reg, desc) in self.units:
             if '/' not in sym:
                 exper = self._replace_if_surrounded_by_math(exper, sym, name)
-        for (name, dn, symbol, v, c) in self.consts:
+        for (name, dn, symbol, v, c, desc) in self.consts:
             if name.startswith("_"):  # 物理常量
                 exper = self._replace_if_surrounded_by_math(exper, "_" + symbol, name)
             else:  # 数学常量
@@ -303,12 +303,13 @@ class DimCalculatorCore:
                 display_name = unit["display_name"]
                 common = unit["common"]
                 is_register = unit["register"]
+                describe = unit.get("describe", "")
                 # 注册单位
                 if not ("/"  in symbol or "·" in symbol or "⋅" in symbol):
                     if is_register and not hasattr(self.ureg, name):
                         self.ureg.define(f"{name} = {definition} = {symbol}")
                         self._log("new_define_unit: ", name)
-                units_list.append((name, display_name, symbol, definition, common, is_register))
+                units_list.append((name, display_name, symbol, definition, common, is_register, describe))
             # 导入合并单位
             preferred_unit_names = data.get("preferred_units", [])
             self.ureg.default_preferred_units = [self.ureg.Unit(name) for name in preferred_unit_names]
@@ -335,7 +336,8 @@ class DimCalculatorCore:
                 symbol = const["symbol"]
                 value = const["value"]
                 common = const["common"]
-                const_list.append((name, display_name, symbol, value, common))
+                describe = const.get("describe", "")
+                const_list.append((name, display_name, symbol, value, common, describe))
             return const_list
         except FileNotFoundError:
             self._log("FileNotFoundError: ", filename, level=logging.ERROR)
@@ -348,7 +350,7 @@ class DimCalculatorCore:
         """为运算创建命名空间"""
         namespace = {}
         # 所有注册的单位
-        for (name, dn, sym, defin, c, reg) in self.units:
+        for (name, dn, sym, defin, c, reg, desc) in self.units:
             if reg:
                 namespace[name] = getattr(self.ureg, name)
             else:
@@ -369,7 +371,7 @@ class DimCalculatorCore:
                        'd': 'deci', 'h': 'hecto', 'k': 'kilo', 'M': 'mega', 'G': 'giga',
                        'T': 'tera', 'P': 'peta'}
         for prefix, prefix_name in si_prefixes.items():
-            for (n, dn, sym, defin, c, reg) in self.units:
+            for (n, dn, sym, defin, c, reg, desc) in self.units:
                 if reg and n not in ("degC", "degF", "mmHg", "d"):  # 不能衍生的单位，如d衍生cd与坎德拉冲突
                     name = prefix + n
                     # 如果已经在 namespace 中，跳过（避免覆盖已有定义）
@@ -382,7 +384,7 @@ class DimCalculatorCore:
                     else:
                         self._log(f"included prefixed_unit: {name}")
         # 常数
-        for name, _, _, value_str, _ in self.consts:
+        for name, _, _, value_str, _, _ in self.consts:
             namespace[name] = ureg.parse_expression(self._round_quantity_str(value_str, self.precision))
         # 数学常数和函数
         def trigonometric(f, x):
