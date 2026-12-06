@@ -31,8 +31,8 @@ class DimCalculatorCore:
         self.namespace = self._build_namespace()
 
     @property
-    def units(self) -> List[Tuple[str, str, str, bool]]:
-        """List[(英文名称, 显示名称, 符号, 是否常用)]"""
+    def units(self) -> List[Tuple[str, str, str, str, bool, bool]]:
+        """List[(英文名称, 显示名称, 符号, 定义, 是否常用, 是否需要注册)]"""
         return self.__units
 
     @property
@@ -70,9 +70,9 @@ class DimCalculatorCore:
         #     exper
         # )
         # 替换单位符号和常量
-        for (name, dn, symbol, c) in self.units:
-            if '/' not in symbol:
-                exper = self._replace_if_surrounded_by_math(exper, symbol, name)
+        for (name, dn, sym, defin, c, reg) in self.units:
+            if '/' not in sym:
+                exper = self._replace_if_surrounded_by_math(exper, sym, name)
         for (name, dn, symbol, v, c) in self.consts:
             if name.startswith("_"):  # 物理常量
                 exper = self._replace_if_surrounded_by_math(exper, "_" + symbol, name)
@@ -302,12 +302,13 @@ class DimCalculatorCore:
                 definition = unit["definition"]
                 display_name = unit["display_name"]
                 common = unit["common"]
+                is_register = unit["register"]
                 # 注册单位
                 if not ("/"  in symbol or "·" in symbol or "⋅" in symbol):
-                    if not hasattr(self.ureg, name):
-                        self.ureg.define(f"{name} = {definition} = {symbol}")  # fixme: cm3 -> centi m3
+                    if is_register and not hasattr(self.ureg, name):
+                        self.ureg.define(f"{name} = {definition} = {symbol}")
                         self._log("new_define_unit: ", name)
-                units_list.append((name, display_name, symbol, common))
+                units_list.append((name, display_name, symbol, definition, common, is_register))
             # 导入合并单位
             preferred_unit_names = data.get("preferred_units", [])
             self.ureg.default_preferred_units = [self.ureg.Unit(name) for name in preferred_unit_names]
@@ -347,9 +348,11 @@ class DimCalculatorCore:
         """为运算创建命名空间"""
         namespace = {}
         # 所有注册的单位
-        for name, dn, s, c in self.units:
-            if not ("/" in s or "·" in s or "⋅" in s):
+        for (name, dn, sym, defin, c, reg) in self.units:
+            if reg:
                 namespace[name] = getattr(self.ureg, name)
+            else:
+                namespace[name] = self.ureg.parse_expression(defin)
         # 基本单位（保障）
         basic_units = {
             'm': self.ureg.m, 'kg': self.ureg.kg, 's': self.ureg.s, 'A': self.ureg.A,
@@ -361,19 +364,23 @@ class DimCalculatorCore:
         }
         namespace.update(basic_units)
         # 让 pint 自动识别这些前缀组合，并加入 namespace
-        si_prefixes = ['n', 'µ', 'm', 'c', 'd', 'da', 'h', 'k', 'M', 'G', 'T', 'p', 'f']
-        base_names = ['s', 'g', 'm', 'A', 'V', 'W', 'N', 'Pa', 'J', 'Hz', 'mol', 'lm', 'lx']
-        for prefix in si_prefixes:
-            for base in base_names:
-                name = prefix + base
-                # 如果已经在 namespace 中，跳过（避免覆盖已有定义）
-                if name not in namespace:
-                    try:
-                        # 用 parse_expression 让 pint 自动解析前缀组合
-                        # 比如 "ns" -> nanosecond, "µm" -> micrometer
-                        namespace[name] = self.ureg.parse_expression(name)
-                    except Exception as e:
-                        self._log("failed to set prefixes:", type(e).__name__, ": ", str(e), level=logging.WARNING)
+        # 用前缀全名解析，避免符号拼接歧义（如 "mcd" 被解析为 micro+day 而非 milli+candela）
+        si_prefixes = {'p': 'pico', 'n': 'nano', 'u': 'micro', 'm': 'milli', 'c': 'centi',
+                       'd': 'deci', 'h': 'hecto', 'k': 'kilo', 'M': 'mega', 'G': 'giga',
+                       'T': 'tera', 'P': 'peta'}
+        for prefix, prefix_name in si_prefixes.items():
+            for (n, dn, sym, defin, c, reg) in self.units:
+                if reg and n not in ("degC", "degF", "mmHg", "d"):  # 不能衍生的单位，如d衍生cd与坎德拉冲突
+                    name = prefix + n
+                    # 如果已经在 namespace 中，跳过（避免覆盖已有定义）
+                    if name not in namespace:
+                        try:
+                            # 比如 "ns" -> `nano`+`s` = nanosecond
+                            namespace[name] = self.ureg.parse_expression(prefix_name + n)
+                        except Exception as e:
+                            self._log("failed to set prefixes:", type(e).__name__, ": ", str(e), level=logging.WARNING)
+                    else:
+                        self._log(f"included prefixed_unit: {name}")
         # 常数
         for name, _, _, value_str, _ in self.consts:
             namespace[name] = ureg.parse_expression(self._round_quantity_str(value_str, self.precision))

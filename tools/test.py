@@ -224,6 +224,7 @@ def run_all_tests():
     # 体积
     test("2*10^9m3", "2km³")
     test("500mL", "500ml")
+    test("5000000cm³", "5m³")
 
     # 速度
     test("5m/s", "5m/s")
